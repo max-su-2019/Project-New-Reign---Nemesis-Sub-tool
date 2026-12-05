@@ -339,8 +339,11 @@ namespace
         size_t removedLength = 0;
         size_t i = 0;
         size_t j = 0;
+        size_t replacementGroup = 0;
+        bool extendReplacement = false;
         const auto remove = [&]()
         {
+            extendReplacement = false;
             Require(before[i].location.changed, "Text removal crosses a Nemesis patch boundary", path);
             removals.push_back({offset, before[i].value, {}});
             removedLength += before[i].value.size();
@@ -348,6 +351,7 @@ namespace
         };
         const auto append = [&]()
         {
+            extendReplacement = false;
             Require(after[j].location.changed, "Text append crosses a Nemesis patch boundary", path);
             if (!appended.empty()) appended += L' ';
             appended += after[j++].value;
@@ -359,7 +363,21 @@ namespace
             {
                 Require(before[i].location.changed && after[j].location.changed,
                     "Text replacement crosses a Nemesis patch boundary", path);
-                replacements.push_back({offset - removedLength, before[i].value, after[j].value});
+                if (extendReplacement && replacementGroup == before[i].location.group)
+                {
+                    replacements.back().original += L" " + before[i].value;
+                    replacements.back().edited += L" " + after[j].value;
+                }
+                else
+                {
+                    replacements.push_back({offset - removedLength, before[i].value, after[j].value});
+                }
+                replacementGroup = before[i].location.group;
+                extendReplacement = true;
+            }
+            else
+            {
+                extendReplacement = false;
             }
             offset += before[i++].value.size() + 1;
             ++j;

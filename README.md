@@ -50,6 +50,8 @@ The API accepts Behavior and Character pairs. The DLL runs `hkxcmd.exe` on each 
 
 Each successful call writes one XML file, including an empty `<patch>` for identical inputs. Existing nodes use path edits derived from the Nemesis change blocks. Array entries use `append` and `remove`. The API reports an error if append would change the intended order or if Pandora's deserializer requires a separate array length update.
 
+Consecutive changed values within the same Nemesis block and XML text path share one `replace` operation with `skip`, `old`, and `new`. Unchanged values, block boundaries, and array additions or removals end the merged range.
+
 ## Character animation patches
 
 To add animation entries, edit the `animationNames` list in `hkbCharacterStringData` and set its `numelements` to the total number of entries. Pass the original and edited Character files to `GenerateBehaviorPatchFiles`. An animation-list edit produces a text patch named after the node ID, such as `#0029.txt`.
