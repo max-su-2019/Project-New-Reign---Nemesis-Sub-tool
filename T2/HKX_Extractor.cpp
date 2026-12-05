@@ -4,13 +4,17 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <limits>
+#include <locale>
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <vector>
 
 #include <boost/algorithm/string/predicate.hpp>
+#include <boost/algorithm/string/trim.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/filesystem/fstream.hpp>
 #include <boost/process/system.hpp>
@@ -19,6 +23,7 @@
 #include "src/FillFunction.h"
 #include "AnimData/animdatacore.h"
 #include "AnimSetData/animsetdatacore.h"
+#include "PandoraPatch.h"
 
 namespace fs = boost::filesystem;
 
@@ -81,6 +86,7 @@ namespace
 	};
 
 	enum class InputType { unknown, behavior, animData, animSetData };
+	enum class HavokKind { unknown, behavior, character };
 
 	struct PatchInput
 	{
@@ -193,6 +199,21 @@ namespace
 			return ReadInput(source);
 		}
 
+		{
+			fs::ifstream probe(source, std::ios::binary);
+			constexpr char packfileMagic[] = "\x57\xe0\xe0\x57\x10\xc0\xc0\x10";
+			char header[17] = {};
+			probe.read(header, sizeof(header));
+			// Havok packfiles store their pointer size in bytes at offset 0x10.
+			if (probe.gcount() == sizeof(header) &&
+				std::equal(packfileMagic, packfileMagic + sizeof(packfileMagic) - 1, header) &&
+				header[16] != 4)
+			{
+				throw std::runtime_error("Only 32-bit binary HKX packfiles are supported");
+			}
+		}
+
+		// Normalize every .hkx input, including XML, to the layout expected by the node reader.
 		const auto converter = FindConverter();
 		const int exitCode = boost::process::system(converter, L"convert", L"-v:XML", source.native(), converted.native());
 		if (exitCode != 0)
@@ -206,7 +227,7 @@ namespace
 		return ReadInput(converted);
 	}
 
-	std::string ReadBehaviorRoot(const vecstr& lines)
+	std::string ReadBehaviorRoot(const vecstr& lines, HavokKind* kind = nullptr)
 	{
 		std::stringstream xml;
 		for (const auto& line : lines)
@@ -231,6 +252,23 @@ namespace
 			{
 				if (object.first == "hkobject" && object.second.get("<xmlattr>.name", "") == root)
 				{
+					if (kind)
+					{
+						for (const auto& member : object.second)
+						{
+							if (member.second.get("<xmlattr>.name", "") != "namedVariants") continue;
+							for (const auto& variant : member.second)
+							{
+								for (const auto& field : variant.second)
+								{
+									if (field.second.get("<xmlattr>.name", "") != "className") continue;
+									const auto name = boost::trim_copy(field.second.data(), std::locale::classic());
+									if (name == "hkbBehaviorGraph") *kind = HavokKind::behavior;
+									if (name == "hkbCharacterData") *kind = HavokKind::character;
+								}
+							}
+						}
+					}
 					return root;
 				}
 			}
@@ -261,15 +299,30 @@ namespace
 		}
 	}
 
-	void GenerateBehavior(PatchInput& original, PatchInput& edited)
+	void GenerateBehavior(PatchInput& original, PatchInput& edited,
+		const std::string& originalRoot, const std::string& editedRoot,
+		std::vector<std::string>* priorityNodes)
 	{
-		const auto originalRoot = ReadBehaviorRoot(original.lines);
-		const auto editedRoot = ReadBehaviorRoot(edited.lines);
 		AddBehavior(targetfilename, original.lines, false);
 		AddBehavior(targetfilenameedited, edited.lines, true);
 		if (Error)
 		{
 			return;
+		}
+		if (priorityNodes)
+		{
+			const auto root = std::dynamic_pointer_cast<hkrootlevelcontainer>(originalBehavior[originalRoot]);
+			if (root && !root->namedVariants.empty())
+			{
+				const auto graph = std::dynamic_pointer_cast<hkbbehaviorgraph>(root->namedVariants.front().variant);
+				if (graph && graph->data)
+				{
+					const auto& data = graph->data;
+					priorityNodes->push_back(data->ID);
+					if (data->stringData) priorityNodes->push_back(data->stringData->ID);
+					if (data->variableInitialValues) priorityNodes->push_back(data->variableInitialValues->ID);
+				}
+			}
 		}
 
 		num_thread = (std::numeric_limits<unsigned int>::max)();
@@ -393,16 +446,49 @@ namespace
 			throw;
 		}
 	}
+
+	void PublishPandoraPatch(PatchWorkspace& workspace, const fs::path& nemesisSource,
+		const fs::path& output, const fs::path& filename,
+		const fs::path& original, const fs::path& edited, const std::vector<std::string>& priorityNodes)
+	{
+		std::vector<fs::path> paths;
+		for (const auto& entry : fs::directory_iterator(nemesisSource))
+		{
+			if (fs::is_regular_file(entry) && entry.path().extension() == L".txt")
+			{
+				paths.push_back(entry.path());
+			}
+		}
+		std::sort(paths.begin(), paths.end());
+		std::vector<vecstr> nodes;
+		for (const auto& path : paths)
+		{
+			nodes.push_back(ReadInput(path).lines);
+		}
+
+		const auto source = workspace.directory / L"pandora";
+		fs::create_directory(source);
+		fs::ofstream xml;
+		xml.exceptions(std::ios::badbit | std::ios::failbit);
+		xml.open(source / filename, std::ios::binary);
+		WritePandoraPatch(xml, modcode, nodes, priorityNodes);
+		xml.close();
+		PublishPatches(workspace, source, output, original, edited);
+	}
 }
 
-extern "C" bool __cdecl GenerateBehaviorPatchFiles(
-	const char* modCode, const char* originalFile, const char* editedFile, const char* outputPath)
+static bool GeneratePatch(const char* modCode, const char* originalFile, const char* editedFile,
+	const char* outputPath, bool pandora, const char* projectName)
 {
 	lastError[0] = '\0';
 	if (!modCode || !originalFile || !editedFile || !outputPath
 		|| !*modCode || !*originalFile || !*editedFile || !*outputPath)
 	{
 		return Fail("modCode, originalFile, editedFile and outputPath must all be non-empty");
+	}
+	if (pandora && (!projectName || !*projectName))
+	{
+		return Fail("projectName must be non-empty");
 	}
 
 	const char* phase = "Preparing patch inputs";
@@ -413,7 +499,10 @@ extern "C" bool __cdecl GenerateBehaviorPatchFiles(
 		modcode = NormalizeModCode(modCode);
 		const auto originalPath = fs::absolute(PathFromUtf8(originalFile));
 		const auto editedPath = fs::absolute(PathFromUtf8(editedFile));
-		const auto output = fs::absolute(PathFromUtf8(outputPath));
+		const auto requestedOutput = fs::absolute(PathFromUtf8(outputPath));
+		const auto explicitFile = pandora &&
+			boost::iequals(requestedOutput.extension().native(), L".xml") && !fs::is_directory(requestedOutput);
+		const auto output = explicitFile ? requestedOutput.parent_path() : requestedOutput;
 		if (!fs::is_regular_file(originalPath))
 		{
 			return Fail("Original input is missing or is not a regular file", originalFile);
@@ -442,13 +531,40 @@ extern "C" bool __cdecl GenerateBehaviorPatchFiles(
 		{
 			return Fail("Original and edited inputs have different formats");
 		}
-		phase = "Comparing patch inputs";
-		if (original.lines == edited.lines)
+		if (pandora && original.type != InputType::behavior)
 		{
-			if (original.type == InputType::behavior)
+			return Fail("Pandora patches require Havok Behavior or Character inputs");
+		}
+		phase = "Comparing patch inputs";
+		const bool identical = original.lines == edited.lines;
+		std::string originalRoot;
+		std::string editedRoot;
+		fs::path filename;
+		if (original.type == InputType::behavior)
+		{
+			HavokKind originalKind = HavokKind::unknown;
+			HavokKind editedKind = HavokKind::unknown;
+			originalRoot = ReadBehaviorRoot(original.lines, pandora ? &originalKind : nullptr);
+			editedRoot = identical ? originalRoot : ReadBehaviorRoot(edited.lines, pandora ? &editedKind : nullptr);
+			if (pandora)
 			{
-				ReadBehaviorRoot(original.lines);
+				if (originalKind == HavokKind::unknown || (!identical && originalKind != editedKind))
+				{
+					return Fail("Expected matching Behavior or Character inputs");
+				}
+				const auto project = PathFromUtf8(projectName);
+				if (project != project.filename() || project.native().find_first_of(L"~<>:\"|?*") != std::wstring::npos
+					|| project.native().back() == L'.' || project.native().back() == L' ')
+				{
+					return Fail("Invalid Pandora project name");
+				}
+				filename = explicitFile ? requestedOutput.filename() :
+					originalKind == HavokKind::character ? fs::path(project.native() + L"_character.xml") :
+					fs::path(project.native() + L"~" + originalPath.stem().native() + L".xml");
 			}
+		}
+		if (identical && !pandora)
+		{
 			return true;
 		}
 
@@ -462,10 +578,12 @@ extern "C" bool __cdecl GenerateBehaviorPatchFiles(
 		const auto source = PatchPath(patchRoot + folder);
 		fs::create_directories(source);
 
+		std::vector<std::string> priorityNodes;
 		switch (original.type)
 		{
 		case InputType::behavior:
-			GenerateBehavior(original, edited);
+			if (!identical) GenerateBehavior(original, edited, originalRoot, editedRoot,
+				pandora ? &priorityNodes : nullptr);
 			break;
 		case InputType::animData:
 			AddAnimData(targetfilename, original.lines, false);
@@ -485,8 +603,16 @@ extern "C" bool __cdecl GenerateBehaviorPatchFiles(
 			return Fail("Patch generation failed", PatchErrorMessage().c_str());
 		}
 
-		phase = "Publishing patch files";
-		PublishPatches(workspace, source, output, originalPath, editedPath);
+		if (pandora)
+		{
+			phase = "Writing Pandora XML patch";
+			PublishPandoraPatch(workspace, source, output, filename, originalPath, editedPath, priorityNodes);
+		}
+		else
+		{
+			phase = "Publishing patch files";
+			PublishPatches(workspace, source, output, originalPath, editedPath);
+		}
 		return true;
 	}
 	catch (const std::exception& error)
@@ -499,6 +625,19 @@ extern "C" bool __cdecl GenerateBehaviorPatchFiles(
 	{
 		return Fail(phase, "Unexpected internal error");
 	}
+}
+
+extern "C" bool __cdecl GenerateBehaviorPatchFiles(
+	const char* modCode, const char* originalFile, const char* editedFile, const char* outputPath)
+{
+	return GeneratePatch(modCode, originalFile, editedFile, outputPath, false, nullptr);
+}
+
+extern "C" bool __cdecl GeneratePandoraPatchFile(
+	const char* modCode, const char* projectName, const char* originalFile,
+	const char* editedFile, const char* outputPath)
+{
+	return GeneratePatch(modCode, originalFile, editedFile, outputPath, true, projectName);
 }
 
 extern "C" const char* __cdecl GetBehaviorPatchLastError(void)

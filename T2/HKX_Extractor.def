@@ -2,3 +2,4 @@ LIBRARY HKX_Extractor
 EXPORTS
     GenerateBehaviorPatchFiles @1
     GetBehaviorPatchLastError @2
+    GeneratePandoraPatchFile @3

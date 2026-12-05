@@ -117,6 +117,7 @@
     <ClCompile Include="Global-Addon.cpp" />
     <ClCompile Include="highestscore.cpp" />
     <ClCompile Include="HKX_Extractor.cpp" />
+    <ClCompile Include="PandoraPatch.cpp" />
     <ClCompile Include="Global.cpp" />
     <ClCompile Include="src\atomiclock.cpp" />
     <ClCompile Include="src\FillFunction.cpp" />
@@ -250,6 +251,7 @@
     <ClInclude Include="Global-Addon.h" />
     <ClInclude Include="Global.h" />
     <ClInclude Include="HKX_Extractor.h" />
+    <ClInclude Include="PandoraPatch.h" />
     <ClInclude Include="Global-Type.h" />
     <ClInclude Include="highestscore.h" />
     <ClInclude Include="src\atomiclock.h" />

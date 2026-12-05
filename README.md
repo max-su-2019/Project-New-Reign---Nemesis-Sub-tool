@@ -32,7 +32,23 @@ Use 4 to 6 ASCII letters or digits for the mod code. The DLL lowercases it befor
 
 Behavior and Character patches are written directly into the requested directory. AnimData and AnimSetData keep their project subdirectories inside it. The DLL creates missing directories and replaces files whose names match generated patches. Other files in the directory are preserved. Calls in the same process can run consecutively or from multiple threads.
 
-The function returns `true` when comparison succeeds, including inputs with no changes, and `false` on failure. Pair inputs of the same type and use the same first-person or third-person variant for Behavior. The DLL runs `hkxcmd.exe` on each `.hkx` input before comparing it, including files that already contain Havok XML. Place the converter beside the DLL or in the host's working directory. Use the `.xml` extension for Havok XML you want the DLL to read directly.
+The function returns `true` when comparison succeeds, including inputs with no changes, and `false` on failure. Pair inputs of the same type and use the same first-person or third-person variant for Behavior. Binary HKX input must be a 32-bit packfile. The DLL runs `hkxcmd.exe` on each `.hkx` input before comparing it, including files that already contain Havok XML. Place the converter beside the DLL or in the host's working directory. Use the `.xml` extension for Havok XML you want the DLL to read directly.
+
+## Generate a Pandora XML patch
+
+```cpp
+bool ok = GeneratePandoraPatchFile(
+    "mymod", "defaultmale",
+    R"(D:\inputs\staggerbehavior.hkx)",
+    R"(D:\inputs\edited\staggerbehavior.hkx)",
+    R"(D:\patches)");
+```
+
+Pass the Pandora project identifier as `projectName`. With a directory as `outputPath`, this example writes `defaultmale~staggerbehavior.xml`. Character input produces `<projectName>_character.xml`. You can also supply the full path of the XML file. Pandora uses the filename to identify the target.
+
+The API accepts Behavior and Character pairs. The DLL runs `hkxcmd.exe` on each `.hkx` input before comparing it, including files that already contain Havok XML. Binary HKX input must be a 32-bit packfile. Put `hkxcmd.exe` beside the DLL or in the host's working directory. Use the `.xml` extension for Havok XML you want the DLL to read directly.
+
+Each successful call writes one XML file, including an empty `<patch>` for identical inputs. Existing nodes use path edits derived from the Nemesis change blocks. Array entries use `append` and `remove`. The API reports an error if append would change the intended order or if Pandora's deserializer requires a separate array length update.
 
 ## Character animation patches
 

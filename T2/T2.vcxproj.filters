@@ -99,6 +99,9 @@
     <ClCompile Include="HKX_Extractor.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="PandoraPatch.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Global.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -492,6 +495,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="HKX_Extractor.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="PandoraPatch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Global-Addon.h">
