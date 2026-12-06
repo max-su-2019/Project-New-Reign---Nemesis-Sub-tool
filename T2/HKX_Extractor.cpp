@@ -533,7 +533,10 @@ static bool GeneratePatch(const char* modCode, const char* originalFile, const c
 			return Fail("Pandora patches require Havok Behavior or Character inputs");
 		}
 		phase = "Comparing patch inputs";
-		const bool identical = original.lines == edited.lines;
+		if (original.lines == edited.lines)
+		{
+			return Fail("Original and edited inputs are identical; no patch was generated");
+		}
 		std::string originalRoot;
 		std::string editedRoot;
 		fs::path filename;
@@ -542,10 +545,10 @@ static bool GeneratePatch(const char* modCode, const char* originalFile, const c
 			HavokKind originalKind = HavokKind::unknown;
 			HavokKind editedKind = HavokKind::unknown;
 			originalRoot = ReadBehaviorRoot(original.lines, pandora ? &originalKind : nullptr);
-			editedRoot = identical ? originalRoot : ReadBehaviorRoot(edited.lines, pandora ? &editedKind : nullptr);
+			editedRoot = ReadBehaviorRoot(edited.lines, pandora ? &editedKind : nullptr);
 			if (pandora)
 			{
-				if (originalKind == HavokKind::unknown || (!identical && originalKind != editedKind))
+				if (originalKind == HavokKind::unknown || originalKind != editedKind)
 				{
 					return Fail("Expected matching Behavior or Character inputs");
 				}
@@ -559,11 +562,6 @@ static bool GeneratePatch(const char* modCode, const char* originalFile, const c
 					fs::path(project.native() + L"~" + originalPath.stem().native() + L".xml");
 			}
 		}
-		if (identical && !pandora)
-		{
-			return true;
-		}
-
 		targetfilename = originalFile;
 		targetfilenameedited = editedFile;
 		shortFileName = "behavior";
@@ -578,7 +576,7 @@ static bool GeneratePatch(const char* modCode, const char* originalFile, const c
 		switch (original.type)
 		{
 		case InputType::behavior:
-			if (!identical) GenerateBehavior(original, edited, originalRoot, editedRoot,
+			GenerateBehavior(original, edited, originalRoot, editedRoot,
 				pandora ? &priorityNodes : nullptr);
 			break;
 		case InputType::animData:
