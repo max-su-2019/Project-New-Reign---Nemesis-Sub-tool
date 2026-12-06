@@ -66,6 +66,9 @@
   <PropertyGroup>
     <TargetName>HKX_Extractor</TargetName>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>$(MSBuildProjectDirectory)\x64\Release\</OutDir>
+  </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(BoostRoot);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>

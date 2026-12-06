@@ -12,7 +12,7 @@ Run this from the repository root in a Visual Studio Developer PowerShell.
 MSBuild.exe .\T2\T2.sln /m /p:Configuration=Release /p:Platform=x64
 ```
 
-The build produces `T2/x64/Release/HKX_Extractor.dll` and `T2/x64/Release/HKX_Extractor.lib`. The DLL and its host must have the same architecture. The Release x64 DLL uses the Microsoft Visual C++ runtime.
+Release x64 builds always produce `T2/x64/Release/HKX_Extractor.dll` and `T2/x64/Release/HKX_Extractor.lib`, whether building either solution or the project directly. The DLL and its host must have the same architecture. The Release x64 DLL uses the Microsoft Visual C++ runtime.
 
 ## Call from C++
 
