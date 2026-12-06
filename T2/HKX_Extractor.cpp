@@ -549,12 +549,12 @@ static bool GeneratePatch(const char* modCode, const char* originalFile, const c
 				{
 					return Fail("Expected matching Behavior or Character inputs");
 				}
-				const auto project = PathFromUtf8(projectName);
-				if (project != project.filename() || project.native().find_first_of(L"~<>:\"|?*") != std::wstring::npos
-					|| project.native().back() == L'.' || project.native().back() == L' ')
+				if (std::string(projectName).find_first_not_of(
+					"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789") != std::string::npos)
 				{
-					return Fail("Invalid Pandora project name");
+					return Fail("Invalid Pandora project name", "Expected only ASCII letters or digits");
 				}
+				const auto project = PathFromUtf8(projectName);
 				filename = originalKind == HavokKind::character ? fs::path(project.native() + L"_character.xml") :
 					fs::path(project.native() + L"~" + originalPath.stem().native() + L".xml");
 			}

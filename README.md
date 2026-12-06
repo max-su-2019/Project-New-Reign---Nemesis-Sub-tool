@@ -44,7 +44,7 @@ bool ok = GeneratePandoraPatchFile(
     R"(D:\patches)");
 ```
 
-Pass the Pandora project identifier as `projectName` and the output directory as `outputPath`. The program creates the directory if needed and generates the filename. This example writes `defaultmale~staggerbehavior.xml`. Character input produces `<projectName>_character.xml`. Pandora uses the filename to identify the target.
+Pass the Pandora project identifier as `projectName` and the output directory as `outputPath`. `projectName` must be non-empty and contain only ASCII letters and digits (`A-Z`, `a-z`, `0-9`); its case is preserved. The program creates the directory if needed and generates the filename. This example writes `defaultmale~staggerbehavior.xml`. Character input produces `<projectName>_character.xml`. Pandora uses the filename to identify the target.
 
 The API accepts Behavior and Character pairs. The DLL runs `hkxcmd.exe` on each `.hkx` input before comparing it, including files that already contain Havok XML. Binary HKX input must be a 32-bit packfile. Put `hkxcmd.exe` beside the DLL or in the host's working directory. Use the `.xml` extension for Havok XML you want the DLL to read directly.
 
