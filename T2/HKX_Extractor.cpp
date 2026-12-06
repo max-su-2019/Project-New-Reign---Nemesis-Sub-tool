@@ -499,10 +499,7 @@ static bool GeneratePatch(const char* modCode, const char* originalFile, const c
 		modcode = NormalizeModCode(modCode);
 		const auto originalPath = fs::absolute(PathFromUtf8(originalFile));
 		const auto editedPath = fs::absolute(PathFromUtf8(editedFile));
-		const auto requestedOutput = fs::absolute(PathFromUtf8(outputPath));
-		const auto explicitFile = pandora &&
-			boost::iequals(requestedOutput.extension().native(), L".xml") && !fs::is_directory(requestedOutput);
-		const auto output = explicitFile ? requestedOutput.parent_path() : requestedOutput;
+		const auto output = fs::absolute(PathFromUtf8(outputPath));
 		if (!fs::is_regular_file(originalPath))
 		{
 			return Fail("Original input is missing or is not a regular file", originalFile);
@@ -558,8 +555,7 @@ static bool GeneratePatch(const char* modCode, const char* originalFile, const c
 				{
 					return Fail("Invalid Pandora project name");
 				}
-				filename = explicitFile ? requestedOutput.filename() :
-					originalKind == HavokKind::character ? fs::path(project.native() + L"_character.xml") :
+				filename = originalKind == HavokKind::character ? fs::path(project.native() + L"_character.xml") :
 					fs::path(project.native() + L"~" + originalPath.stem().native() + L".xml");
 			}
 		}

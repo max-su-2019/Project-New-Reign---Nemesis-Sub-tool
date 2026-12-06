@@ -4,7 +4,7 @@ HKX Extractor is a Windows DLL that compares an original file with an edited cop
 
 ## Build
 
-Use Visual Studio 2022 with MSVC `v143`, the Windows SDK, and Boost 1.72 headers and libraries for the target architecture. The project looks for Boost under `.deps/boost/` by default. Set the MSBuild properties `BoostRoot` and `BoostLibraryDir` to use a different installation.
+Use Visual Studio 2022 with MSVC `v143`, the Windows SDK, and Boost 1.72 headers and libraries for the target architecture. The project detects an extracted Boost 1.72 tree under `.deps/boost_1_72_0/`, with `.deps/boost/` as the fallback location. It detects libraries in `lib64-msvc-14.2`, `lib32-msvc-14.2`, `stage/lib`, or `lib`. These defaults also apply when opening either solution in Visual Studio. Set the MSBuild properties `BoostRoot` and `BoostLibraryDir` to use a different installation.
 
 Run this from the repository root in a Visual Studio Developer PowerShell.
 
@@ -44,7 +44,7 @@ bool ok = GeneratePandoraPatchFile(
     R"(D:\patches)");
 ```
 
-Pass the Pandora project identifier as `projectName`. With a directory as `outputPath`, this example writes `defaultmale~staggerbehavior.xml`. Character input produces `<projectName>_character.xml`. You can also supply the full path of the XML file. Pandora uses the filename to identify the target.
+Pass the Pandora project identifier as `projectName` and the output directory as `outputPath`. The program creates the directory if needed and generates the filename. This example writes `defaultmale~staggerbehavior.xml`. Character input produces `<projectName>_character.xml`. Pandora uses the filename to identify the target.
 
 The API accepts Behavior and Character pairs. The DLL runs `hkxcmd.exe` on each `.hkx` input before comparing it, including files that already contain Havok XML. Binary HKX input must be a 32-bit packfile. Put `hkxcmd.exe` beside the DLL or in the host's working directory. Use the `.xml` extension for Havok XML you want the DLL to read directly.
 

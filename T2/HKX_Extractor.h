@@ -17,8 +17,8 @@ extern "C" {
 HKX_EXTRACTOR_API bool __cdecl GenerateBehaviorPatchFiles(
 	const char* modCode, const char* originalFile, const char* editedFile, const char* outputPath);
 
-// Writes one Pandora XML patch. outputPath can be a directory or an explicit .xml file.
-// A directory uses projectName and the original behavior filename, or projectName_character.
+// Writes one Pandora XML patch. outputPath is the directory that receives the patch file.
+// The filename uses projectName and the original behavior filename, or projectName_character.
 // Paths and projectName are UTF-8. Identical inputs produce an empty patch.
 // Each .hkx input runs through hkxcmd.exe, including Havok XML. Binary HKX must be 32-bit.
 HKX_EXTRACTOR_API bool __cdecl GeneratePandoraPatchFile(

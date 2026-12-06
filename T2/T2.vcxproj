@@ -56,9 +56,11 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros">
+    <BoostRoot Condition="'$(BoostRoot)'=='' and Exists('$(MSBuildProjectDirectory)\..\.deps\boost_1_72_0\boost\version.hpp')">$(MSBuildProjectDirectory)\..\.deps\boost_1_72_0</BoostRoot>
     <BoostRoot Condition="'$(BoostRoot)'==''">$(MSBuildProjectDirectory)\..\.deps\boost</BoostRoot>
     <BoostLibraryDir Condition="'$(BoostLibraryDir)'=='' and '$(Platform)'=='x64' and Exists('$(BoostRoot)\lib64-msvc-14.2')">$(BoostRoot)\lib64-msvc-14.2</BoostLibraryDir>
     <BoostLibraryDir Condition="'$(BoostLibraryDir)'=='' and '$(Platform)'=='Win32' and Exists('$(BoostRoot)\lib32-msvc-14.2')">$(BoostRoot)\lib32-msvc-14.2</BoostLibraryDir>
+    <BoostLibraryDir Condition="'$(BoostLibraryDir)'=='' and Exists('$(BoostRoot)\stage\lib')">$(BoostRoot)\stage\lib</BoostLibraryDir>
     <BoostLibraryDir Condition="'$(BoostLibraryDir)'==''">$(BoostRoot)\lib</BoostLibraryDir>
   </PropertyGroup>
   <PropertyGroup>
